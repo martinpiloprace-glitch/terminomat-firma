@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Termínomat</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <div id="main-screen">
+        <h1>Termínomat</h1>
+        <div id="status" role="status" aria-live="polite"></div>
+
+        <div class="layout">
+            <div class="panel">
+                <label for="text-input" class="field-label">Co je potřeba udělat</label>
+                <input id="text-input" type="text" placeholder="Napiš nebo nadiktuj úkol..." required>
+
+                <label for="date-input" class="field-label">Do kdy má být úkol splněn</label>
+                <input id="date-input" type="date" required>
+
+                <label for="tag-input" class="field-label">Priorita / štítek</label>
+                <select id="tag-input" aria-label="Štítek / priorita">
+                    <option value="">Bez štítku</option>
+                    <option value="high">🔴 Hoří</option>
+                    <option value="medium">🟡 Brzy</option>
+                    <option value="low">🟢 Klid</option>
+                </select>
+
+                <button id="save-btn" class="btn-primary" type="button">Uložit úkol</button>
+                <button id="voice-btn" class="btn-voice" type="button">🎤 Hlasové zadávání</button>
+
+                <hr class="panel-divider">
+
+                <label for="photo-input" class="field-label">Rychlý foto úkol (uloží se hned, OCR spustíš v archivu)</label>
+                <input id="photo-input" type="file" accept="image/*" capture="environment">
+            </div>
+
+            <div class="panel">
+                <button id="archive-btn" class="btn-dark" type="button">Archiv úkolů</button>
+                <button id="print-btn" class="btn-secondary" type="button">🖨️ Tisk poznámek</button>
+
+                <hr class="panel-divider">
+
+                <button id="export-btn" class="btn-subtle" type="button">Exportovat zálohu (JSON)</button>
+
+                <label for="import-input" class="field-label">Importovat zálohu (JSON)</label>
+                <input id="import-input" type="file" accept="application/json">
+            </div>
+        </div>
+    </div>
+
+    <div id="archive-screen" class="hidden">
+        <h1>Archiv úkolů</h1>
+        <div class="archive-toolbar">
+            <button id="back-btn" class="btn-secondary" type="button">← Zpět</button>
+            <button id="archive-print-btn" class="btn-primary" type="button">🖨️ Tisk poznámek</button>
+            <select id="archive-filter-select" aria-label="Filtr podle priority">
+                <option value="">Všechny štítky</option>
+                <option value="high">🔴 Hoří</option>
+                <option value="medium">🟡 Brzy</option>
+                <option value="low">🟢 Klid</option>
+            </select>
+        </div>
+        <div class="archive-filters">
+            <input id="archive-search" type="search" placeholder="Hledat v názvu, OCR, datu nebo štítku...">
+        </div>
+        <div id="list"></div>
+    </div>
+</body>
+</html>
