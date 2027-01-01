@@ -2,9 +2,11 @@ const DB_NAME = 'TerminomatDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'terms';
 const FALLBACK_KEY = 'terminomat_fallback_terms';
+const TESSERACT_CDN_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
 
 let dbPromise = null;
 let useFallbackStorage = false;
+let tesseractScriptPromise = null;
 
 function txDone(tx) {
     return new Promise((resolve, reject) => {
@@ -18,6 +20,7 @@ function openDB() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve, reject) => {
         if (!('indexedDB' in window)) {
+            dbPromise = null;
             reject(new Error('IndexedDB není dostupné.'));
             return;
         }
@@ -28,8 +31,19 @@ function openDB() {
                 db.createObjectStore(STORE_NAME, { keyPath: 'id' });
             }
         };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+            const db = req.result;
+            db.onclose = () => { dbPromise = null; };
+            db.onversionchange = () => {
+                db.close();
+                dbPromise = null;
+            };
+            resolve(db);
+        };
+        req.onerror = () => {
+            dbPromise = null;
+            reject(req.error);
+        };
     });
     return dbPromise;
 }
@@ -48,7 +62,11 @@ function writeFallback(items) {
 }
 
 function todayISO() {
-    return new Date().toISOString().split('T')[0];
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
 }
 
 function formatDateCS(isoDate) {
@@ -236,9 +254,34 @@ function compressImage(file, maxWidth = 800, quality = 0.7) {
     });
 }
 
+function loadTesseractScript() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (tesseractScriptPromise) return tesseractScriptPromise;
+
+    tesseractScriptPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = TESSERACT_CDN_URL;
+        script.async = true;
+        script.onload = () => {
+            if (window.Tesseract) resolve(window.Tesseract);
+            else {
+                tesseractScriptPromise = null;
+                reject(new Error('Tesseract není k dispozici.'));
+            }
+        };
+        script.onerror = () => {
+            tesseractScriptPromise = null;
+            reject(new Error('Nepodařilo se načíst Tesseract.'));
+        };
+        document.head.appendChild(script);
+    });
+
+    return tesseractScriptPromise;
+}
+
 async function extractTextFromImage(source, lang = 'ces') {
-    const Tesseract = window.Tesseract;
-    if (!Tesseract || !navigator.onLine) return '';
+    if (!navigator.onLine) return '';
+    const Tesseract = await loadTesseractScript();
     const worker = await Tesseract.createWorker(lang);
     try {
         const res = await worker.recognize(source);
@@ -505,7 +548,7 @@ listDiv.addEventListener('click', async (e) => {
         const item = itemsCache.find((x) => x.id === ocrBtn.dataset.ocrId);
         if (!item || !item.value) return;
         if (!navigator.onLine) { renderList(); return; }
-        ocrBtn.disabled = true; ocrBtn.textContent = 'Čtu text...';
+        ocrBtn.disabled = true; ocrBtn.textContent = 'Načítám OCR...';
         try {
             const ocrText = await extractTextFromImage(item.value, 'ces');
             item.ocrText = ocrText || 'Nic nerozpoznáno';
@@ -520,8 +563,8 @@ listDiv.addEventListener('click', async (e) => {
     }
     const icsBtn = e.target.closest('[data-ics-id]');
     if (icsBtn) { const item = itemsCache.find((x) => x.id === icsBtn.dataset.icsId); if (item) downloadICSForItem(item); return; }
-    const printBtn = e.target.closest('[data-print-id]');
-    if (printBtn) { printSingleNote(printBtn.dataset.printId); return; }
+    const cardPrintBtn = e.target.closest('[data-print-id]');
+    if (cardPrintBtn) { printSingleNote(cardPrintBtn.dataset.printId); return; }
     const delBtn = e.target.closest('[data-delete-id]');
     if (delBtn?.dataset.deleteId) { await deleteTerm(delBtn.dataset.deleteId); await renderList(); }
 });
